@@ -1,0 +1,1225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII Rainy City</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: full-bleed ASCII street at night in the rain; status text top and bottom-left, settings card behind the hamburger bottom-left (full width on phones). Single dark look, same shell as the ASCII snowy night. */
+:root {
+  --bg: #05040b;
+  --hud: #8a8199;
+  --gold: #ffc337;
+  --rec: #ff3b3b;
+  --ink: #ece8f5;
+  --ink-dim: rgba(236, 232, 245, .58);
+  --card: rgba(10, 8, 20, .78);
+  --edge: rgba(236, 232, 245, .14);
+  --accent: #ff3d8b;
+  --font-display: "Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; }
+[hidden] { display: none !important; }   /* .panel and .nogl set display: grid, which would beat the hidden attribute */
+body { font-family: var(--font-data); color: var(--hud); }
+canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; touch-action: none; }
+canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.hud { position: fixed; font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre; }
+#hud-bl { left: 16px; bottom: calc(16px + 44px + 10px + env(safe-area-inset-bottom, 0px)); }
+#hud-tr { right: 12px; top: 10px; color: var(--gold); }
+#hud-tl { left: 12px; top: 10px; color: var(--rec); }
+
+.menu-btn {
+  position: fixed; left: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.menu-btn:hover { border-color: var(--ink-dim); }
+.menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-btn .bars { position: relative; width: 18px; height: 12px; }
+.menu-btn .bars span {
+  position: absolute; left: 0; width: 100%; height: 2px; border-radius: 2px; background: currentColor;
+  transition: transform .2s ease, opacity .2s ease, top .2s ease;
+}
+.menu-btn .bars span:nth-child(1) { top: 0; }
+.menu-btn .bars span:nth-child(2) { top: 5px; }
+.menu-btn .bars span:nth-child(3) { top: 10px; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(1) { top: 5px; transform: rotate(45deg); }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(2) { opacity: 0; }
+.menu-btn[aria-expanded="true"] .bars span:nth-child(3) { top: 5px; transform: rotate(-45deg); }
+@media (prefers-reduced-motion: reduce) { .menu-btn .bars span { transition: none; } }
+
+.panel {
+  position: fixed; left: 16px; bottom: calc(16px + 44px + 8px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100% - 100px); overflow-y: auto;
+  width: min(320px, calc(100% - 32px));
+  display: grid; gap: 10px; padding: 14px;
+  background: var(--card); border: 1px solid var(--edge); border-radius: 12px; color: var(--ink);
+  font-family: var(--font-display);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+.panel h1 { margin: 0; font-size: .95rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.field { display: grid; gap: 4px; }
+.field-label, .row label { font-family: var(--font-data); font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-dim); }
+.row { display: grid; grid-template-columns: 82px 1fr 64px; align-items: center; gap: 8px; }
+.row input[type="range"] { width: 100%; accent-color: var(--accent); min-width: 0; }
+.row output { font-family: var(--font-data); font-size: .72rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.panel input:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border: 1px solid var(--edge); border-radius: 8px; background: rgba(255, 255, 255, .04); }
+.seg button {
+  font: 500 .8rem/1 var(--font-display); color: var(--ink-dim);
+  background: transparent; border: 0; border-radius: 6px; padding: 7px 6px; cursor: pointer;
+}
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { color: var(--bg); background: var(--accent); }
+.note { margin: 0; font-family: var(--font-data); font-size: .66rem; line-height: 1.5; color: var(--ink-dim); }
+
+@media (max-width: 480px) {
+  .panel { width: calc(100% - 32px); gap: 8px; padding: 12px; }
+}
+
+.hint {
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 0; max-width: calc(100% - 92px); text-align: right;
+  font-family: var(--font-data); font-size: .7rem; letter-spacing: .04em; color: var(--ink-dim);
+  pointer-events: none; transition: opacity .6s ease;
+}
+.hint.gone { opacity: 0; }
+
+.nogl {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 16px;
+  text-align: center; color: var(--ink-dim); font-size: .95rem;
+}
+
+/* visit counter (functions/api/visits.js); hidden when the counter cannot be reached */
+.visits {
+  position: fixed; z-index: 20; pointer-events: none;
+  padding: 6px 12px; border-radius: 999px; font: 500 .76rem/1.2 system-ui, sans-serif;
+  color: rgba(255,255,255,.78); background: rgba(10,14,24,.55); border: 1px solid rgba(255,255,255,.14);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); font-variant-numeric: tabular-nums;
+}
+.visits { left: 16px; top: 16px; }
+@media (max-width: 520px) { .visits { font-size: .7rem; padding: 4px 10px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="A city street at night in the rain, drawn in coloured ASCII letters: neon signs over lit shopfronts, apartment windows, cars with headlights passing both ways, people with umbrellas on the pavements and puddles that mirror the lights. Click a puddle or a neon sign."></canvas>
+<div class="visits" id="visits" hidden></div>
+<div class="hud" id="hud-tl"></div>
+<div class="hud" id="hud-tr"></div>
+<div class="hud" id="hud-bl"></div>
+
+<button class="menu-btn" id="menu" type="button" aria-label="Settings" aria-expanded="false" aria-controls="panel">
+  <span class="bars" aria-hidden="true"><span></span><span></span><span></span></span>
+</button>
+
+<form class="panel" id="panel" autocomplete="off" hidden>
+  <h1>ASCII Rainy City</h1>
+  <div class="field">
+    <span class="field-label" id="rain-label">Rain</span>
+    <div class="seg" role="group" aria-labelledby="rain-label">
+      <button type="button" data-rain="drizzle" aria-pressed="false">Drizzle</button>
+      <button type="button" data-rain="rain" aria-pressed="true">Rain</button>
+      <button type="button" data-rain="downpour" aria-pressed="false">Downpour</button>
+    </div>
+  </div>
+  <div class="field">
+    <span class="field-label" id="car-label">Traffic</span>
+    <div class="seg" role="group" aria-labelledby="car-label">
+      <button type="button" id="car">Send a car</button>
+    </div>
+  </div>
+  <div class="row"><label for="cell">Cell size</label><input id="cell" type="range" min="0" max="4" step="1" value="1"><output for="cell" id="cell-v">5 px</output></div>
+  <div class="field">
+    <span class="field-label" id="cap-label">Capture</span>
+    <div class="seg" role="group" aria-labelledby="cap-label">
+      <button type="button" id="shot">Screenshot</button>
+      <button type="button" id="rec" aria-pressed="false">Record</button>
+    </div>
+  </div>
+  <p class="note">Click a puddle: it splashes. Click a neon sign: switch it off or on. A downpour brings lightning. Keys: W rain · C send a car · H cell size · S screenshot · V record · Space pause · R restart.</p>
+</form>
+
+<p class="hint" id="hint">Click a puddle or a neon sign</p>
+
+<div class="nogl" id="nogl" hidden>This page needs WebGL. Turn on hardware acceleration in your browser, then reload.</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+// SIM-START: the simulation. Plain JavaScript (no THREE, no DOM), so checks/sim-check.mjs can cut it out and run it.
+// The Python terminal version ports this block line for line; keep the two in step. The view is WORLD_H units
+// tall with y up from the bottom edge; x runs across and the layout scales with the view's width.
+const TAU = Math.PI * 2;
+const RAIN_MODES = ['drizzle', 'rain', 'downpour'];
+const RAIN = { drizzle: [350, 0.8, 0.25, 0.3], rain: [900, 2.5, 0.5, 0.65], downpour: [1800, 6, 0.95, 1] };   // drops, wind (units/s), haze, strength
+const WORLD_H = 60;
+const KERB_Y0 = 7.4, GUT_Y0 = 8, ROAD_Y0 = 8.9, FAR_GUT = 23.5, FAR_PAVE = 24.3, SHOP_Y = 27.5;   // bands from the near pavement up to the shopfronts
+const AWN_Y0 = SHOP_Y + 6.6, AWN_Y1 = SHOP_Y + 8, FAS_Y1 = SHOP_Y + 11.2;   // the awnings, then the fascia the signs hang on
+const LANES = [[10.2, 1, 1.25], [17.2, -1, 0.8]];                              // ground y, direction, scale: near lane to the right, far lane to the left
+const MAX_DROPS = 1800, MAX_RINGS = 90, MAX_SPLASH = 160, MAX_SPRAY = 260, MAX_BITS = 160;
+const CAR_FIRST = [1, 4], CAR_GAP = [4, 11], CAR_LEN = [15, 15, 17];        // sedan, taxi, van
+const SIGN_PX = 0.55, VSIGN_PX = 0.5, SIGN_HIT = 1.2;
+const HAZE = [0.1, 0.085, 0.13];
+const NEON = [[1, 0.2, 0.6], [0.2, 0.9, 1], [0.35, 1, 0.45], [1, 0.55, 0.15], [0.7, 0.35, 1], [1, 0.18, 0.15]];
+const SHOP_COLS = [[1, 0.72, 0.4], [0.75, 0.88, 1], [0.55, 1, 0.7], [1, 0.55, 0.75]];
+const CAR_COLS = [[0.55, 0.06, 0.07], [0.08, 0.16, 0.4], [0.5, 0.52, 0.55], [0.06, 0.06, 0.07], [0.12, 0.3, 0.2], [0.75, 0.75, 0.78]];
+const TAXI = [0.85, 0.62, 0.08];
+const UMBS = [[0.75, 0.08, 0.1], [0.85, 0.7, 0.1], [0.05, 0.05, 0.06], [0.38, 0.42, 0.48], [0.1, 0.25, 0.7], [0.1, 0.5, 0.25], [0.8, 0.3, 0.55]];
+const COATS = [[0.16, 0.15, 0.17], [0.35, 0.27, 0.18], [0.12, 0.15, 0.28], [0.22, 0.25, 0.16]];
+const FAR_LAMP = [0.85, 0.92, 1], NEAR_LAMP = [1, 0.7, 0.35];
+const WORDS = ['NOODLES', 'RAMEN', 'CAFE', 'DINER', 'OPEN', '24H', 'BOOKS', 'TEA', 'SUSHI'];
+const GLYPHS = {   // a 3 x 5 neon font, top row first
+  A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'], C: ['011', '100', '100', '100', '011'],
+  D: ['110', '101', '101', '101', '110'], E: ['111', '100', '110', '100', '111'], F: ['111', '100', '110', '100', '100'],
+  H: ['101', '101', '111', '101', '101'], I: ['111', '010', '010', '010', '111'], K: ['101', '101', '110', '101', '101'],
+  L: ['100', '100', '100', '100', '111'], M: ['101', '111', '111', '101', '101'], N: ['110', '101', '101', '101', '101'],
+  O: ['010', '101', '101', '101', '010'], P: ['110', '101', '110', '100', '100'], R: ['110', '101', '110', '101', '101'],
+  S: ['011', '100', '010', '001', '110'], T: ['111', '010', '010', '010', '010'], U: ['101', '101', '101', '101', '111'],
+  2: ['110', '001', '010', '100', '111'], 4: ['101', '101', '111', '001', '001'],
+};
+
+function rng(seed) {
+  let a = seed >>> 0;
+  const r = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  r.uniform = (lo, hi) => lo + (hi - lo) * r();
+  return r;
+}
+function hash2(x, y) {
+  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x, y) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi), b = hash2(xi + 1, yi), c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+const hz = (c, k) => [c[0] + (HAZE[0] - c[0]) * k, c[1] + (HAZE[1] - c[1]) * k, c[2] + (HAZE[2] - c[2]) * k];   // fade toward the rain haze
+const depth = (y) => clamp(1 - y / 45, 0.4, 1);   // perspective scale on the ground: 1 at the bottom edge, smaller toward the shops
+const dropFloor = (z) => 1 + 25.5 * (1 - z);      // where a drop at depth z lands: near drops on the near pavement, far ones by the shops
+
+// ---- the street: everything stands at a fraction of the view's width W
+function layout(W) {
+  return {
+    W,
+    buildings: [[0, 0.17, 52, 1], [0.17, 0.36, 59, 0.8], [0.36, 0.5, 47, 0.9], [0.5, 0.71, 64, 0.75], [0.71, 0.86, 50, 1], [0.86, 1, 56, 0.85]]
+      .map(([a, b, top, k]) => [a * W, b * W, top, k]),                        // left, right, roof height, shade
+    lamps: [[0.36 * W, FAR_PAVE + 0.4, 17], [0.5 * W, FAR_PAVE + 0.4, 17], [0.71 * W, FAR_PAVE + 0.4, 17]],   // far lamps between the shops: x, base y, height
+    near: [0.17 * W, 0.4, 50],                                                   // the near lamp: x, base y, height
+    bollards: [0.36 * W, 0.56 * W, 0.78 * W],
+  };
+}
+function skyline(L, x) {
+  for (const b of L.buildings) if (x >= b[0] && x < b[1]) return b[2];
+  return SHOP_Y;
+}
+function signBox(s) {   // half width and half height of a sign's letters
+  const n = s.text.length;
+  return s.vert ? [1.5 * s.px, (6 * n - 1) * s.px / 2] : [(4 * n - 1) * s.px / 2, 2.5 * s.px];
+}
+function inPuddle(sim, x, y, m) {
+  for (let i = 0; i < sim.puddles.length; i++) {
+    const [px, py, rx, ry] = sim.puddles[i], dx = (x - px) / (rx + m), dy = (y - py) / (ry + m);
+    if (dx * dx + dy * dy < 1) return i;
+  }
+  return -1;
+}
+function makePed(sim, side, x) {
+  const r = sim.r;
+  const dir = r() < 0.5 ? -1 : 1;
+  const y = side === 0 ? 2.2 + 2.4 * r() : FAR_PAVE + 0.9 + 1.2 * r();
+  const speed = r.uniform(1.4, 2.2);
+  const umb = Math.floor(r() * UMBS.length);
+  const coat = Math.floor(r() * COATS.length);
+  const walk = r() * TAU;
+  return { side, x, y, dir, speed, s: side === 0 ? 1 : 0.5, umb, coat, walk };
+}
+
+function makeSim(aspect, seed = 1, rain = 'rain') {
+  const Wu = WORLD_H * aspect;
+  const sim = { seed, rain, Wu, Hu: WORLD_H, t: 0, r: rng(seed * 977 + 13), L: layout(Wu), wind: RAIN[rain][1], haze: RAIN[rain][2], rk: RAIN[rain][3],
+                shops: [], windows: [], signs: [], puddles: [], drops: [], rings: [], splashes: [], spray: [], bits: [], cars: [], peds: [],
+                laneT: [0, 0], nextLane: 0, nextFlick: 0, bolt: null, boltT: 0, flash: 0, flashT: 9 };
+  const r = sim.r;
+  for (let i = 0; i < sim.L.buildings.length; i++) sim.shops.push(Math.floor(r() * SHOP_COLS.length));
+  for (const [x0, x1, top] of sim.L.buildings) {
+    const n = Math.floor((x1 - x0 - 2) / 2.6), m = Math.floor((top - FAS_Y1 - 2) / 3.4);
+    const left = x0 + (x1 - x0 - n * 2.6) / 2 + 0.65;
+    for (let j = 0; j < m; j++) {
+      for (let i = 0; i < n; i++) {
+        const lit = r() < 0.5;
+        const timer = r.uniform(6, 50);
+        sim.windows.push({ x: left + i * 2.6, y: FAS_Y1 + 1.4 + j * 3.4, lit, level: lit ? 1 : 0, timer, kind: r() });
+      }
+    }
+  }
+  const pool = WORDS.slice();
+  for (const [x0, x1] of sim.L.buildings) {   // a different sign over every shop
+    let fits = pool.filter((w) => (4 * w.length - 1) * SIGN_PX <= x1 - x0 - 3);
+    if (!fits.length) { const m = Math.min(...pool.map((w) => w.length)); fits = pool.filter((w) => w.length === m); }   // a narrow view: the shortest words, drawn smaller
+    const text = fits[Math.floor(r() * fits.length)];
+    pool.splice(pool.indexOf(text), 1);
+    const col = NEON[Math.floor(r() * NEON.length)];
+    sim.signs.push({ text, vert: false, x: (x0 + x1) / 2, y: (AWN_Y1 + FAS_Y1) / 2, px: Math.max(0.2, Math.min(SIGN_PX, (x1 - x0 - 3) / (4 * text.length - 1))), col, on: true, level: 1, flick: 0, bad: -1 });
+  }
+  for (const [i, text] of [[1, 'HOTEL'], [3, 'BAR']]) {   // and two hanging down the taller buildings
+    const [, x1, top] = sim.L.buildings[i];
+    const h = (6 * text.length - 1) * VSIGN_PX;
+    const col = NEON[Math.floor(r() * NEON.length)];
+    sim.signs.push({ text, vert: true, x: x1 - 1.8, y: Math.min(top, 58) - 3.5 - h / 2, px: VSIGN_PX, col, on: true, level: 1, flick: 0, bad: -1 });
+  }
+  const bs = sim.signs[Math.floor(r() * sim.signs.length)];   // one sign has a letter on its way out
+  bs.bad = Math.floor(r() * bs.text.length);
+  sim.nextFlick = r.uniform(4, 10);
+  for (let k = 0; k < 3; k++) {   // puddles: x, y, half width, half height
+    const x = (0.12 + 0.3 * k + 0.12 * r()) * Wu, y = 1.5 + 4 * r(), rx = 4 + 4 * r(), ry = 0.8 + 0.6 * r();
+    sim.puddles.push([x, y, rx, ry]);
+  }
+  for (let k = 0; k < 4; k++) {
+    const x = (0.08 + 0.23 * k + 0.1 * r()) * Wu, y = ROAD_Y0 + 0.6 + 12 * r(), rx = 2.5 + 3 * r(), ry = 0.5 + 0.4 * r();
+    sim.puddles.push([x, y, rx, ry]);
+  }
+  for (let k = 0; k < 2; k++) {
+    const x = (0.2 + 0.45 * k + 0.2 * r()) * Wu, y = FAR_PAVE + 0.8 + 1.5 * r(), rx = 1.5 + 1.5 * r(), ry = 0.3 + 0.2 * r();
+    sim.puddles.push([x, y, rx, ry]);
+  }
+  for (let i = 0; i < MAX_DROPS; i++) {
+    const z = r(), x = r() * Wu, fl = dropFloor(z), y = fl + r() * (WORLD_H + 8 - fl);
+    sim.drops.push({ x, y, z });
+  }
+  for (let k = 0; k < 2; k++) sim.peds.push(makePed(sim, 0, r() * Wu));
+  for (let k = 0; k < 6; k++) sim.peds.push(makePed(sim, 1, r() * Wu));
+  sim.laneT = [r.uniform(CAR_FIRST[0], CAR_FIRST[1]), r.uniform(CAR_FIRST[0], CAR_FIRST[1]) + 2];
+  sim.boltT = r.uniform(5, 12);
+  return sim;
+}
+
+function setRain(sim, mode) { if (RAIN_MODES.includes(mode)) sim.rain = mode; }
+function land(sim, x, y) {   // a drop hits the ground: a ring in a puddle, otherwise now and then a little splash
+  const r = sim.r;
+  if (x < 0 || x > sim.Wu) return;
+  if (inPuddle(sim, x, y, 0) >= 0) {
+    if (sim.rings.length < MAX_RINGS) sim.rings.push({ x, y, age: 0, life: 0.7, rmax: (0.5 + 0.7 * r()) * depth(y) * 2 });
+  } else if (r() < 0.25 + 0.35 * sim.rk && sim.splashes.length < MAX_SPLASH) sim.splashes.push({ x, y, age: 0 });
+}
+function stepDrops(sim, dt) {
+  const n = RAIN[sim.rain][0], r = sim.r;
+  for (let i = 0; i < n; i++) {
+    const d = sim.drops[i];
+    d.x += sim.wind * (0.5 + 0.5 * d.z) * dt;
+    d.y -= (26 + 30 * d.z) * dt;
+    const fl = dropFloor(d.z);
+    if (d.y < fl) {
+      land(sim, d.x, fl);
+      d.y = WORLD_H + 2 + r() * 6;
+      d.x = r() * sim.Wu;
+    }
+    if (d.x > sim.Wu + 3) d.x -= sim.Wu + 6;
+    else if (d.x < -3) d.x += sim.Wu + 6;
+  }
+}
+function stepRings(sim, dt) {
+  for (const g of sim.rings) g.age += dt;
+  sim.rings = sim.rings.filter((g) => g.age < g.life);
+  for (const p of sim.splashes) p.age += dt;
+  sim.splashes = sim.splashes.filter((p) => p.age < 0.2);
+  for (const b of sim.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy -= 22 * dt; b.age += dt; }
+  sim.bits = sim.bits.filter((b) => !(b.vy < 0 && b.y < b.y0));
+}
+function stepWindows(sim, dt) {
+  const r = sim.r;
+  for (const w of sim.windows) {
+    w.timer -= dt;
+    if (w.timer <= 0) { w.lit = !w.lit; w.timer = r.uniform(8, 60); }
+    w.level += ((w.lit ? 1 : 0) - w.level) * Math.min(1, dt * 2.5);
+  }
+}
+function stepSigns(sim, dt) {
+  sim.nextFlick -= dt;
+  if (sim.nextFlick <= 0) {                   // now and then a sign stutters on its own
+    const k = Math.floor(sim.r() * sim.signs.length);
+    if (sim.signs[k].on) sim.signs[k].flick = sim.r.uniform(0.6, 1.8);
+    sim.nextFlick = sim.r.uniform(5, 14);
+  }
+  for (let k = 0; k < sim.signs.length; k++) {
+    const s = sim.signs[k];
+    s.flick = Math.max(0, s.flick - dt);
+    let target = s.on ? 1 : 0;
+    if (s.flick > 0) target = (s.on ? 1 : 0.4) * (hash2(Math.floor(sim.t * 16), k * 7 + 3) > 0.4 ? 1 : 0.1);
+    s.level += (target - s.level) * Math.min(1, dt * 20);
+  }
+}
+function toggleSign(sim, k) {
+  const s = sim.signs[k];
+  s.on = !s.on;
+  s.flick = 0.5;
+  return `the ${s.text} sign switched ${s.on ? 'on' : 'off'}`;
+}
+function laneClear(sim, lane) {
+  for (const c of sim.cars) {
+    if (c.lane !== lane) continue;
+    const rear = c.x - c.dir * c.len * c.s;
+    if (c.dir > 0 ? rear < 6 : rear > sim.Wu - 6) return false;
+  }
+  return true;
+}
+function spawnCar(sim, lane) {
+  const r = sim.r, dir = LANES[lane][1], s = LANES[lane][2];
+  const kind = Math.floor(r() * 3);
+  const col = CAR_COLS[Math.floor(r() * CAR_COLS.length)];
+  let speed = r.uniform(13, 20) * s;
+  for (const c of sim.cars) if (c.lane === lane) speed = Math.min(speed, c.speed);   // never catch up with the car ahead
+  sim.cars.push({ lane, x: dir > 0 ? -2 : sim.Wu + 2, dir, s, len: CAR_LEN[kind], kind, col: kind === 1 ? TAXI : col, speed, spray: 0 });
+}
+function stepCars(sim, dt) {
+  const r = sim.r;
+  for (let lane = 0; lane < 2; lane++) {
+    sim.laneT[lane] -= dt;
+    if (sim.laneT[lane] <= 0) {
+      if (laneClear(sim, lane)) { spawnCar(sim, lane); sim.laneT[lane] = r.uniform(CAR_GAP[0], CAR_GAP[1]); }
+      else sim.laneT[lane] = 0.5;
+    }
+  }
+  for (const c of sim.cars) {
+    c.x += c.dir * c.speed * dt;
+    if (sim.rk <= 0.2) continue;
+    c.spray += dt * 30 * sim.rk;
+    while (c.spray >= 1) {                    // spray thrown up behind the back wheel
+      c.spray -= 1;
+      const ly = LANES[c.lane][0], wx = c.x - c.dir * (c.len - 3.2) * c.s;
+      const x = wx - c.dir * r() * 1.5 * c.s;
+      const vx = c.dir * c.speed * (0.15 + 0.35 * r());
+      const vy = (1.5 + 3.5 * r()) * c.s;
+      const life = 0.35 + 0.3 * r();
+      sim.spray.push({ x, y: ly + 0.3 * c.s, vx, vy, age: 0, life, s: c.s });
+      if (sim.spray.length > MAX_SPRAY) sim.spray.shift();
+    }
+  }
+  sim.cars = sim.cars.filter((c) => (c.dir > 0 ? c.x - c.len * c.s < sim.Wu + 2 : c.x + c.len * c.s > -2));
+}
+function stepSpray(sim, dt) {
+  for (const p of sim.spray) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy -= 16 * p.s * dt; }
+  sim.spray = sim.spray.filter((p) => p.age < p.life);
+}
+function sendCar(sim) {
+  const lane = sim.nextLane;
+  sim.nextLane = 1 - lane;
+  sim.laneT[lane] = 0;
+  return lane === 0 ? 'a car is coming from the left' : 'a car is coming from the right';
+}
+function stepPeds(sim, dt) {
+  const r = sim.r;
+  for (const p of sim.peds) {
+    p.x += p.dir * p.speed * p.s * dt;
+    p.walk += p.speed * dt * 2.6;
+    const m = 5 * p.s;
+    if (p.x > sim.Wu + m || p.x < -m) {        // gone round the corner: someone new comes in on the other side
+      p.x = p.dir > 0 ? -m : sim.Wu + m;
+      p.umb = Math.floor(r() * UMBS.length);
+      p.coat = Math.floor(r() * COATS.length);
+      p.speed = r.uniform(1.4, 2.2);
+    }
+  }
+}
+function strike(sim) {
+  const r = sim.r, x0 = r.uniform(0.15, 0.85) * sim.Wu, main = [[x0, WORLD_H + 1]], branch = [];
+  let x = x0;
+  for (let k = 1; k <= 12; k++) { x += (r() - 0.5) * 3.4; main.push([x, WORLD_H + 1 - k * 2.2]); }
+  let bx = main[4][0];
+  const lean = r() < 0.5 ? -1 : 1;
+  branch.push([bx, main[4][1]]);
+  for (let k = 1; k <= 5; k++) { bx += lean * (0.6 + 1.2 * r()); branch.push([bx, main[4][1] - k * 1.6]); }
+  sim.bolt = { main, branch };
+  sim.flashT = 0;
+}
+function stepBolt(sim, dt) {
+  sim.flashT += dt;
+  if (sim.rain === 'downpour') {
+    sim.boltT -= dt;
+    if (sim.boltT <= 0) { strike(sim); sim.boltT = sim.r.uniform(7, 18); }
+  }
+  const f = sim.flashT;
+  sim.flash = f < 1.2 ? Math.exp(-f * 7) + (f > 0.16 ? 0.7 * Math.exp(-(f - 0.16) * 9) : 0) : 0;
+  if (f > 0.5) sim.bolt = null;
+}
+function stepSim(sim, dt) {
+  sim.t += dt;
+  const P = RAIN[sim.rain];
+  const gust = sim.rain === 'downpour' ? 1 + 0.4 * Math.sin(sim.t * 0.5) + 0.2 * Math.sin(sim.t * 1.9) : 1;
+  sim.wind += (P[1] * gust - sim.wind) * Math.min(1, dt * 0.8);
+  sim.haze += (P[2] - sim.haze) * Math.min(1, dt * 0.6);
+  sim.rk += (P[3] - sim.rk) * Math.min(1, dt * 0.6);
+  stepDrops(sim, dt);
+  stepRings(sim, dt);
+  stepWindows(sim, dt);
+  stepSigns(sim, dt);
+  stepCars(sim, dt);
+  stepSpray(sim, dt);
+  stepPeds(sim, dt);
+  stepBolt(sim, dt);
+}
+
+// A click at (x, y): the sign under it switches off or on, or the puddle under it splashes.
+function poke(sim, x, y) {
+  for (let k = 0; k < sim.signs.length; k++) {
+    const s = sim.signs[k], [hw, hh] = signBox(s);
+    if (Math.abs(x - s.x) < hw + SIGN_HIT && Math.abs(y - s.y) < hh + SIGN_HIT) return toggleSign(sim, k);
+  }
+  if (inPuddle(sim, x, y, 1) >= 0) {
+    const r = sim.r, s = depth(y);
+    for (let k = 0; k < 5; k++) sim.rings.push({ x, y, age: -0.16 * k, life: 1.6, rmax: (2.5 + k) * s * 1.4 });
+    for (let k = 0; k < 28; k++) {
+      const a = r.uniform(0.15, Math.PI - 0.15), v = r.uniform(5, 11) * s;
+      sim.bits.push({ x, y, y0: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 1.2, age: 0 });
+    }
+    while (sim.rings.length > MAX_RINGS) sim.rings.shift();
+    while (sim.bits.length > MAX_BITS) sim.bits.shift();
+    return 'splash';
+  }
+  return 'click a puddle or a neon sign';
+}
+// Coloured light from the signs and lamps at (x, y), used to light the rain and the umbrellas.
+function lightAt(sim, x, y) {
+  let lr = 0, lg = 0, lb = 0;
+  for (const s of sim.signs) {
+    if (s.level < 0.02) continue;
+    const [hw, hh] = signBox(s), dx = (x - s.x) / (hw + 4), dy = (y - s.y) / (hh + 4), f = s.level * Math.exp(-(dx * dx + dy * dy));
+    lr += s.col[0] * f; lg += s.col[1] * f; lb += s.col[2] * f;
+  }
+  for (const [lx, base, h] of sim.L.lamps) {
+    const dx = x - lx - 1.9, dy = y - base - h, f = 0.7 * Math.exp(-(dx * dx + dy * dy) / 36);
+    lr += FAR_LAMP[0] * f; lg += FAR_LAMP[1] * f; lb += FAR_LAMP[2] * f;
+  }
+  const [nx, nb, nh] = sim.L.near, dx = x - nx - 5.6, dy = y - nb - nh, f = Math.exp(-(dx * dx + dy * dy) / 150);
+  return [lr + NEAR_LAMP[0] * f, lg + NEAR_LAMP[1] * f, lb + NEAR_LAMP[2] * f];
+}
+
+const signsOn = (sim) => sim.signs.filter((s) => s.on).length;
+const windowsLit = (sim) => sim.windows.filter((w) => w.lit).length;
+function carText(sim) {
+  const n = sim.cars.length, next = Math.max(0, Math.ceil(Math.min(sim.laneT[0], sim.laneT[1])));
+  return `${n} ${n === 1 ? 'car' : 'cars'} · next car in ${next} s`;
+}
+function statusText(sim) {
+  return `rainy city · ${sim.rain} · signs ${signsOn(sim)}/${sim.signs.length} lit · windows ${windowsLit(sim)}/${sim.windows.length} lit · ${carText(sim)}`;
+}
+
+// ---- drawing as points: push(x, y, r, g, b, size, layer). Layers, back to front: 0 windows, signs, lightning and the far
+// walkers, 1 far lamp posts (static), 2 ripples, splashes, cars, spray and the near walkers, 3 the near lamp post and
+// bollards (static), 4 rain, 5 soft additive glow.
+const IRON = [0.03, 0.035, 0.045];
+function fill(push, x0, x1, y0, y1, step, col, size, layer) {
+  for (let y = y0 + step / 2; y < y1; y += step) {
+    for (let x = x0 + step / 2; x < x1; x += step) push(x, y, col[0], col[1], col[2], size, layer);
+  }
+}
+function emitPosts(sim, push) {
+  for (const [x, base, h] of sim.L.lamps) {
+    const top = base + h;
+    fill(push, x - 0.2, x + 0.2, base, top, 0.25, IRON, 0.3, 1);
+    fill(push, x - 0.35, x + 0.35, base, base + 1.2, 0.25, IRON, 0.3, 1);
+    for (let u = 0; u <= 1 + 1e-9; u += 0.05) push(x + 1.9 * u, top + 0.35 * Math.sin(u * Math.PI), IRON[0], IRON[1], IRON[2], 0.3, 1);
+    fill(push, x + 1.1, x + 2.7, top - 0.35, top + 0.15, 0.2, [0.85, 0.9, 0.95], 0.25, 1);
+  }
+}
+function emitNear(sim, push) {
+  const [x, base, h] = sim.L.near, top = base + h;
+  fill(push, x - 1.2, x + 1.2, base, base + 3, 0.3, IRON, 0.36, 3);
+  for (let y = base + 3; y < top; y += 0.3) {
+    for (let u = -0.6; u < 0.6 + 1e-9; u += 0.3) {
+      const k = u > 0.2 ? 0.07 + 0.05 * Math.max(0, 1 - Math.abs(y - top) / 30) : 0;   // the lamp catches the post's right edge
+      push(x + u, y, IRON[0] + k, IRON[1] + k * 0.7, IRON[2] + k * 0.4, 0.36, 3);
+    }
+  }
+  for (let u = 0; u <= 1 + 1e-9; u += 0.02) push(x + 5.6 * u, top + Math.sin(u * Math.PI) - 0.3 * u, IRON[0], IRON[1], IRON[2], 0.5, 3);
+  fill(push, x + 4.6, x + 6.6, top - 0.9, top - 0.2, 0.25, [1, 0.82, 0.5], 0.3, 3);
+  for (const bx of sim.L.bollards) {
+    fill(push, bx - 0.45, bx + 0.45, 4.8, 8.2, 0.3, IRON, 0.34, 3);
+    fill(push, bx - 0.45, bx + 0.45, 7.3, 7.7, 0.3, [0.5, 0.5, 0.52], 0.34, 3);
+  }
+}
+// The parts that never move, uploaded once per layout.
+function emitStatic(sim, push) {
+  emitPosts(sim, push);
+  emitNear(sim, push);
+}
+
+const WIN = [[1, 0.62, 0.3], [1, 0.82, 0.5], [0.5, 0.65, 0.95]], WIN_DARK = [0.03, 0.035, 0.05];
+function emitWindows(sim, push) {
+  for (let i = 0; i < sim.windows.length; i++) {
+    const w = sim.windows[i];
+    const kind = w.kind < 0.5 ? 0 : w.kind < 0.85 ? 1 : w.kind < 0.95 ? 2 : 0;
+    let k = w.level;
+    if (kind === 2) k *= 0.6 + 0.4 * vnoise(sim.t * 2.5, i * 1.7);                      // a television
+    else if (w.kind >= 0.95) k *= hash2(Math.floor(sim.t * 10), i) > 0.3 ? 1 : 0.2;     // a failing bulb
+    const c = WIN[kind];
+    const col = hz([WIN_DARK[0] + (c[0] - WIN_DARK[0]) * k, WIN_DARK[1] + (c[1] - WIN_DARK[1]) * k, WIN_DARK[2] + (c[2] - WIN_DARK[2]) * k], 0.1 + sim.haze * 0.4);
+    for (let a = 0; a < 2; a++) {
+      for (let b = 0; b < 3; b++) push(w.x + 0.33 + a * 0.65, w.y + 0.3 + b * 0.6, col[0], col[1], col[2], 0.66, 0);
+    }
+  }
+}
+function emitSigns(sim, push) {
+  for (let k = 0; k < sim.signs.length; k++) {
+    const s = sim.signs[k], [hw, hh] = signBox(s), px = s.px;
+    const lv = s.level * (0.9 + 0.1 * hash2(Math.floor(sim.t * 24), k + 40));   // the neon hums
+    if (s.vert) fill(push, s.x - hw - 0.5, s.x + hw + 0.5, s.y - hh - 0.6, s.y + hh + 0.6, 0.35, [0.03, 0.03, 0.035], 0.4, 0);
+    for (let i = 0; i < s.text.length; i++) {
+      let lk = lv;
+      if (i === s.bad) lk *= hash2(Math.floor(sim.t * 5), 77) > 0.4 ? 1 : 0.08;
+      const tube = (c) => 0.1 * (1 - lk) + c * lk + 0.22 * lk * lk;   // dark glass when off, a white-hot core when lit
+      const cr = tube(s.col[0]), cg = tube(s.col[1]), cb = tube(s.col[2]);
+      const g = GLYPHS[s.text[i]], ox = s.vert ? s.x - hw : s.x - hw + i * 4 * px, oy = s.vert ? s.y + hh - i * 6 * px : s.y + hh;
+      for (let j = 0; j < 5; j++) {
+        for (let c = 0; c < 3; c++) {
+          if (g[j][c] !== '1') continue;
+          for (let a = 0; a < 2; a++) {
+            for (let b = 0; b < 2; b++) push(ox + (c + 0.25 + 0.5 * a) * px, oy - (j + 0.25 + 0.5 * b) * px, cr, cg, cb, 0.6 * px, 0);
+          }
+        }
+      }
+    }
+    if (lv > 0.02) {                          // the glow it casts on the wall and the rain
+      if (s.vert) for (let y = s.y - hh; y <= s.y + hh + 1e-9; y += 2.2) push(s.x, y, s.col[0] * 0.16 * lv, s.col[1] * 0.16 * lv, s.col[2] * 0.16 * lv, 7, 5);
+      else for (let x = s.x - hw; x <= s.x + hw + 1e-9; x += 2.2) push(x, s.y, s.col[0] * 0.16 * lv, s.col[1] * 0.16 * lv, s.col[2] * 0.16 * lv, 7, 5);
+    }
+  }
+}
+function emitBolt(sim, push) {
+  if (!sim.bolt || sim.flash < 0.05) return;
+  const k = Math.min(1, sim.flash * 1.3);
+  for (const pts of [sim.bolt.main, sim.bolt.branch]) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.3 - 1e-9));
+      for (let a = 0; a <= n; a++) {
+        const x = x0 + (x1 - x0) * a / n, y = y0 + (y1 - y0) * a / n;
+        if (y > skyline(sim.L, x)) push(x, y, 0.85 * k, 0.88 * k, k, 0.45, 0);   // only where the sky shows
+      }
+    }
+  }
+}
+function emitPed(sim, p, push, layer) {
+  const s = p.s, d = p.dir, st = 0.26, coat = p.coat, umb = UMBS[p.umb], lt = lightAt(sim, p.x, p.y + 11 * s);
+  const C0 = COATS[coat], C = [C0[0] + 0.15 * lt[0], C0[1] + 0.15 * lt[1], C0[2] + 0.15 * lt[2]], LEG = [0.08, 0.08, 0.09];
+  const dot = (u, v, c) => push(p.x + d * u * s, p.y + v * s, c[0], c[1], c[2], 0.34 * s, layer);
+  for (let k = 0; k < 2; k++) {
+    const sw = 0.5 * Math.sin(p.walk + k * Math.PI);
+    for (let v = 0; v < 4; v += st) dot(sw * (1 - v / 4) + (k ? 0.2 : -0.2), v, LEG);
+  }
+  for (let v = 3.6; v < 8; v += st) {
+    const hw = 1.05 - 0.2 * (v - 3.6) / 4.4;
+    for (let u = -hw; u < hw; u += st) dot(u, v, u > hw - 0.35 ? [C[0] * 1.5 + 0.35 * lt[0] + 0.05, C[1] * 1.5 + 0.35 * lt[1] + 0.05, C[2] * 1.5 + 0.35 * lt[2] + 0.05] : C);   // a lit edge
+  }
+  for (let v = 8.05; v < 9.3; v += st) {
+    for (let u = -0.6; u < 0.62; u += st) {
+      if (Math.hypot(u - 0.05, v - 8.65) < 0.62) dot(u, v, v > 8.75 ? [0.08, 0.06, 0.05] : [0.42, 0.3, 0.24]);
+    }
+  }
+  for (let v = 7.4; v < 12; v += st) dot(0.25, v, [0.08, 0.08, 0.09]);   // the shaft
+  const R = 3.3, H = 1.9, v0 = 10.1;
+  for (let v = v0 - 0.35; v < v0 + H; v += st) {
+    for (let u = -R; u <= R; u += st) {
+      const sn = Math.abs(Math.sin(u * Math.PI / (R * 0.5)));
+      const top = v0 + H * Math.sqrt(Math.max(0, 1 - (u / R) * (u / R))), bot = v0 - 0.3 * (1 - sn);   // rib tips hang lowest
+      if (v < bot || v > top) continue;
+      const k = (0.5 + 0.5 * (v - v0) / H) * (sn < 0.15 ? 0.65 : 1);
+      dot(u, v, [umb[0] * k + 0.2 * lt[0], umb[1] * k + 0.2 * lt[1], umb[2] * k + 0.2 * lt[2]]);
+    }
+  }
+}
+function emitRings(sim, push) {
+  for (const g of sim.rings) {
+    if (g.age < 0) continue;
+    const p = g.age / g.life, R = g.rmax * (1 - (1 - p) * (1 - p)), k = (1 - p) * 0.6, s = depth(g.y);
+    const n = Math.max(8, Math.ceil(R * 9));
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU;
+      push(g.x + Math.cos(a) * R, g.y + Math.sin(a) * R * 0.3, 0.05 + 0.5 * k, 0.05 + 0.57 * k, 0.07 + 0.68 * k, 0.26 * s, 2);
+    }
+  }
+  for (const p of sim.splashes) {
+    const s = depth(p.y), f = 1 - p.age / 0.2, h = 0.25 * s * (1 + p.age * 4);
+    push(p.x - 0.25 * s, p.y + h, 0.4 * f, 0.45 * f, 0.55 * f, 0.22 * s, 2);
+    push(p.x + 0.25 * s, p.y + h, 0.4 * f, 0.45 * f, 0.55 * f, 0.22 * s, 2);
+  }
+  for (const b of sim.bits) push(b.x, b.y, 0.55, 0.65, 0.8, 0.3 * depth(b.y0), 2);
+}
+function emitCar(sim, c, push) {
+  const s = c.s, ly = LANES[c.lane][0], L = c.len, st = 0.34, van = c.kind === 2;
+  const lt = lightAt(sim, c.x - c.dir * L * s / 2, ly + 4 * s), B = [c.col[0] + 0.2 * lt[0], c.col[1] + 0.2 * lt[1], c.col[2] + 0.2 * lt[2]];   // paint catches the neon
+  const GLASS = [0.1 + 0.3 * lt[0], 0.13 + 0.3 * lt[1], 0.17 + 0.3 * lt[2]], DARK = [0.02, 0.02, 0.025], HUB = [0.22, 0.22, 0.24];
+  const at = (u, v, col) => push(c.x - c.dir * (L - u) * s, ly + v * s, col[0], col[1], col[2], 0.42 * s, 2);
+  const roof = van ? 6 : 4.9, mid = (3.4 + L - 4.2) / 2;
+  for (let v = 0.2; v < roof; v += st) {
+    for (let u = 0.2; u < L; u += st) {
+      const w1 = Math.hypot(u - 3.2, v - 1.05), w2 = Math.hypot(u - (L - 3.4), v - 1.05);
+      let col = null;
+      if (w1 < 1.05 || w2 < 1.05) col = w1 < 0.45 || w2 < 0.45 ? HUB : DARK;
+      else if (v < 0.8) continue;
+      else if (u > L - 0.7 && v > 1.8 && v < 2.6) col = [1, 0.95, 0.8];                    // headlight
+      else if (u < 0.9 && v > 2 && v < 2.7) col = [1, 0.1, 0.08];                         // tail light
+      else if (v < 1.2) col = [0.06, 0.06, 0.07];                                         // bumpers and sills
+      else if (van) {
+        if (u > L - 2.2 && v > 6 - (u - (L - 2.2)) * 1.2) continue;                       // the sloping nose
+        if (v > 3.6 && v < 5.4 && (u > L - 4 && u < L - 1 || u > 1.5 && u < L - 5 && (u - 1.5) % 3 > 0.4)) col = GLASS;
+        else col = v < 1.8 ? [B[0] * 0.7, B[1] * 0.7, B[2] * 0.7] : B;
+      } else if (v < 2.9) {
+        if (u > L - 1 && v > 2.9 - (u - (L - 1)) * 0.8) continue;                          // the bonnet slopes down
+        col = v > 2.55 ? [Math.min(1, B[0] * 1.4 + 0.05), Math.min(1, B[1] * 1.4 + 0.05), Math.min(1, B[2] * 1.4 + 0.05)] : v < 1.8 ? [B[0] * 0.7, B[1] * 0.7, B[2] * 0.7] : B;
+      } else {
+        if (u < 3.4 + (v - 2.9) * 0.9 || u > L - 4.2 - (v - 2.9) * 1.3) continue;           // the sloping back and front windows
+        else if (v > 4.6) col = B;                                                        // roof
+        else if (v > 3.2 && Math.abs(u - mid) > 0.35) col = GLASS;
+        else col = [B[0] * 0.8, B[1] * 0.8, B[2] * 0.8];
+      }
+      at(u, v, col);
+    }
+  }
+  if (c.kind === 1) for (let u = L / 2 - 1.2; u < L / 2 + 0.6; u += st) for (let v = 4.95; v < 5.6; v += st) at(u, v, [1, 0.8, 0.3]);   // the taxi light
+  push(c.x + c.dir * 0.4 * s, ly + 2.2 * s, 0.85, 0.8, 0.65, 9 * s, 5);
+  push(c.x - c.dir * (L + 0.2) * s, ly + 2.35 * s, 0.6, 0.03, 0.02, 4.5 * s, 5);
+}
+function emitSpray(sim, push) {
+  for (const p of sim.spray) {
+    const k = 1 - p.age / p.life;
+    push(p.x, p.y, 0.1 + 0.4 * k, 0.1 + 0.45 * k, 0.12 + 0.5 * k, (0.35 + 0.3 * p.age) * p.s, 2);
+  }
+}
+function emitDrops(sim, push) {
+  const n = RAIN[sim.rain][0];
+  for (let i = 0; i < n; i++) {
+    const d = sim.drops[i], lt = lightAt(sim, d.x, d.y), k = 0.22 + 0.38 * d.z, ln = 1.6 + 3.4 * d.z;
+    const slant = sim.wind * (0.5 + 0.5 * d.z) / (26 + 30 * d.z), size = 0.26 + 0.26 * d.z, gl = 0.7 * (0.4 + 0.6 * d.z);
+    for (let j = 0; j < 5; j++) {
+      const t = j / 4, f = 1 - 0.45 * t;
+      push(d.x - slant * ln * t, d.y + ln * t, Math.min(1.4, (0.45 * k + gl * lt[0]) * f), Math.min(1.4, (0.5 * k + gl * lt[1]) * f), Math.min(1.4, (0.6 * k + gl * lt[2]) * f), size, 4);
+    }
+  }
+}
+function emitLampGlow(sim, push) {
+  for (const [x, base, h] of sim.L.lamps) {
+    push(x + 1.9, base + h - 0.1, 0.45, 0.5, 0.58, 9, 5);
+    push(x + 1.9, base + h - 0.1, 0.8, 0.85, 0.9, 2.6, 5);
+  }
+  const [nx, nb, nh] = sim.L.near;
+  push(nx + 5.6, nb + nh - 0.6, 0.7, 0.46, 0.2, 24, 5);
+  push(nx + 5.6, nb + nh - 0.6, 1, 0.8, 0.5, 6, 5);
+}
+// The parts that move or change, every frame.
+function emitDynamic(sim, push) {
+  emitWindows(sim, push);
+  emitSigns(sim, push);
+  emitBolt(sim, push);
+  for (const p of sim.peds) if (p.side === 1) emitPed(sim, p, push, 0);
+  emitRings(sim, push);
+  for (const lane of [1, 0]) for (const c of sim.cars) if (c.lane === lane) emitCar(sim, c, push);
+  emitSpray(sim, push);
+  for (const p of sim.peds) if (p.side === 0) emitPed(sim, p, push, 2);
+  emitDrops(sim, push);
+  emitLampGlow(sim, push);
+}
+// SIM-END
+
+// ---------- config ----------
+const params = new URLSearchParams(location.search);
+const RAMP = ' .,:-~=+*vxo%#&W@';
+const CELL_SIZES = [4, 5, 6, 8, 10];
+const SEED = 1;
+const LAYER_MAX = [7000, 1500, 16000, 5000, 9500, 800];
+// Colour management off before the first THREE.Color is built, so colours reach the shaders unchanged.
+THREE.ColorManagement.enabled = false;
+const BG = new THREE.Color(0x05040b);
+
+const state = {
+  rain: RAIN_MODES.includes(params.get('rain')) ? params.get('rain') : 'rain',
+  paused: false, cellIdx: 1, recording: false,
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+if (reduceMotion.matches) state.paused = true;
+
+// ---------- renderer + ASCII pass ----------
+const canvas = document.getElementById('c');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: false });
+} catch (err) {
+  document.getElementById('nogl').hidden = false;
+  throw err;
+}
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+
+let rt = null, grid = { cols: 1, rows: 1, cw: 8, ch: 14 }, aspect = 1;
+const asciiUniforms = {
+  uScene: { value: null }, uAtlas: { value: null }, uGrid: { value: new THREE.Vector2() },
+  uCell: { value: new THREE.Vector2() }, uCount: { value: RAMP.length }, uBg: { value: BG },
+};
+const asciiMat = new THREE.ShaderMaterial({
+  uniforms: asciiUniforms,
+  vertexShader: `void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D uScene, uAtlas; uniform vec2 uGrid, uCell; uniform float uCount; uniform vec3 uBg;
+    void main(){
+      vec2 cell = floor(gl_FragCoord.xy / uCell);
+      vec3 c = texture2D(uScene, (cell + 0.5) / uGrid).rgb;
+      float lum = max(max(c.r, c.g), c.b);
+      float idx = floor(clamp(pow(lum, 0.75) * 1.1, 0.0, 0.999) * uCount);
+      vec2 local = fract(gl_FragCoord.xy / uCell);
+      float g = texture2D(uAtlas, vec2((idx + local.x) / uCount, local.y)).a;
+      vec3 col = c / max(lum, 1e-3) * (0.45 + 0.75 * lum);
+      gl_FragColor = vec4(mix(uBg, col, g), 1.0);
+    }`,
+  depthTest: false, depthWrite: false,
+});
+const asciiScene = new THREE.Scene();
+asciiScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), asciiMat));
+const screenCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+function buildAtlas(cw, ch) {
+  const cv = document.createElement('canvas');
+  cv.width = cw * RAMP.length; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${Math.round(ch * 0.82)}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+  [...RAMP].forEach((s, i) => ctx.fillText(s, i * cw + cw / 2, ch / 2 + 1));
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  return tex;
+}
+
+// ---------- street scene: sky, buildings, shopfronts and the wet street (one shader), then six point layers ----------
+// The shader uses a GLSL port of the SIM block's hash2 and vnoise (unsigned 32-bit maths, as in WebGL 2), the same
+// maths as the terminal version's static cells.
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+const camera = new THREE.OrthographicCamera(0, 1, WORLD_H, 0, -1, 1);
+const F = (v) => (Number.isInteger(v) ? `${v}.0` : String(v));   // a JS number as a GLSL float literal
+const V3 = (c) => `vec3(${c.map(F).join(', ')})`;
+const vec4s = (n) => Array.from({ length: n }, () => new THREE.Vector4());
+
+const streetUniforms = {
+  uSize: { value: new THREE.Vector2(1, WORLD_H) }, uHaze: { value: 0 }, uTime: { value: 0 }, uFlash: { value: 0 }, uRk: { value: 0 },
+  uBld: { value: vec4s(6) }, uShopC: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
+  uSignA: { value: vec4s(8) }, uSignB: { value: vec4s(8) }, uLampF: { value: vec4s(3) }, uNear: { value: new THREE.Vector4() },
+  uPud: { value: vec4s(9) }, uCars: { value: vec4s(8) },
+};
+const streetMat = new THREE.ShaderMaterial({
+  uniforms: streetUniforms, depthTest: false, depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    precision highp float; precision highp int;
+    uniform vec2 uSize; uniform float uHaze, uTime, uFlash, uRk;
+    uniform vec4 uBld[6]; uniform vec3 uShopC[6]; uniform vec4 uSignA[8], uSignB[8], uLampF[3], uPud[9], uCars[8]; uniform vec4 uNear;
+    varying vec2 vUv;
+    const float KERB_Y0 = ${F(KERB_Y0)}, GUT_Y0 = ${F(GUT_Y0)}, ROAD_Y0 = ${F(ROAD_Y0)}, FAR_GUT = ${F(FAR_GUT)}, FAR_PAVE = ${F(FAR_PAVE)};
+    const float SHOP_Y = ${F(SHOP_Y)}, AWN_Y0 = ${F(AWN_Y0)}, AWN_Y1 = ${F(AWN_Y1)}, FAS_Y1 = ${F(FAS_Y1)};
+    const vec3 FAR_LAMP = ${V3(FAR_LAMP)}, NEAR_LAMP = ${V3(NEAR_LAMP)};
+    float hash2(int x, int y){ uint h = uint(x) * 374761393u + uint(y) * 668265263u; h = (h ^ (h >> 13u)) * 1274126177u;
+      return float(h ^ (h >> 16u)) / 4294967296.0; }
+    float vnoise(float x, float y){ float xi = floor(x), yi = floor(y), xf = x - xi, yf = y - yi;
+      float u = xf * xf * (3.0 - 2.0 * xf), v = yf * yf * (3.0 - 2.0 * yf); int X = int(xi), Y = int(yi);
+      float a = hash2(X, Y), b = hash2(X + 1, Y), c = hash2(X, Y + 1), d = hash2(X + 1, Y + 1);
+      return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+    // A light at (sx, sy), hw wide, standing on the line ym, seen in the wet ground below that line: a long soft streak.
+    float refl(float x, float y, float sx, float sy, float hw, float ym){
+      if (y >= ym) return 0.0;
+      float d = ym - y, h = sy - ym, yi = ym - h * 0.7;
+      float a = (x - sx) / (hw + 0.5 + 0.04 * d), b = (y - yi) / (1.0 + 0.3 * h + 0.35 * d);
+      return 0.6 * exp(-a * a - b * b); }
+    vec3 pool(vec3 alb, vec3 c, float w){ return w * (alb * c * 1.6 + c * 0.3); }
+    void main(){
+      vec2 p = vUv * uSize; float x = p.x, y = p.y;
+      vec3 col, alb = vec3(0.0); float hz, fk, wet = 0.0;
+      if (y >= SHOP_Y) {                                                   // sky, far towers, the street's buildings and shops
+        float t = (y - SHOP_Y) / (uSize.y - SHOP_Y);
+        float sky = clamp((y - 44.0) / 18.0, 0.0, 1.0);
+        col = mix(vec3(0.26, 0.11, 0.19), vec3(0.08, 0.05, 0.12), sky * sky * (3.0 - 2.0 * sky));
+        col += 0.08 * (vnoise(x * 0.07 + 7.0, y * 0.16) - 0.4) * (1.0 - 0.6 * t) * vec3(1.0, 0.6, 0.8);   // low cloud lit by the city
+        hz = 0.6 + 0.4 * (1.0 - t); fk = 0.5 + 0.4 * t;
+        float tw = SHOP_Y + 12.0 + 24.0 * hash2(int(floor(x / 5.5)), 5);
+        if (y < tw) {
+          col = y > tw - 0.4 ? vec3(0.1, 0.09, 0.12) : vec3(0.055, 0.045, 0.07);
+          if (hash2(int(floor(x * 1.3)), int(floor(y * 0.8))) > 0.88) col = vec3(0.32, 0.27, 0.2);
+          hz = 0.95; fk = 0.2;
+        }
+        for (int i = 0; i < 6; i++) {
+          vec4 b = uBld[i];
+          if (x < b.x || x >= b.y || y >= b.z) continue;
+          vec3 c = vec3(0.028, 0.025, 0.038) * b.w, sc = uShopC[i];
+          if (y > FAS_Y1 && fract((y - FAS_Y1) / 3.4) < 0.07) c *= 1.5;   // floor slabs
+          if (x < b.x + 0.8 || x > b.y - 0.5) c *= 0.65;                    // the corners
+          if (y > b.z - 0.6) c = vec3(0.12, 0.11, 0.14) * b.w;              // parapet
+          if (y < AWN_Y0) {                                                // the shopfront
+            c = vec3(0.018, 0.018, 0.022);
+            if (x > b.x + 0.9 && x < b.y - 3.9 && y > SHOP_Y + 1.0 && y < SHOP_Y + 6.2) {
+              c = sc * (0.36 + 0.14 * vnoise(x * 0.5, y * 0.7));
+              if (fract((y - SHOP_Y - 1.0) / 1.3) < 0.16) c *= 0.45;        // shelves
+              if (y < SHOP_Y + 1.6) c *= 0.6;
+            } else if (x > b.y - 3.3 && x < b.y - 0.9 && y < SHOP_Y + 6.2) {
+              c = sc * 0.22;                                               // the glass door
+              if (abs(x - (b.y - 2.1)) < 0.12) c = vec3(0.02);
+            }
+          } else if (y < AWN_Y1) {                                         // striped awning
+            c = fract(x / 1.4) < 0.5 ? sc * 0.3 + vec3(0.02) : vec3(0.09, 0.09, 0.1);
+            if (y < AWN_Y0 + 0.3) c *= 0.6;
+          } else if (y < FAS_Y1) c = vec3(0.012, 0.012, 0.016);            // the fascia the sign hangs on
+          col = c; hz = 0.7; fk = 0.12;
+        }
+      } else {                                                             // the wet street
+        float n = vnoise(x * 0.6, y * 1.4);
+        if (y >= FAR_PAVE) {
+          alb = vec3(0.07, 0.07, 0.085) * (0.85 + 0.3 * n);
+          if (fract(x / 2.2) < 0.06 || fract((y - FAR_PAVE) / 1.05) < 0.08) alb *= 0.6;
+          if (y < FAR_PAVE + 0.3) alb = vec3(0.15, 0.15, 0.16);
+          wet = 0.45;
+        } else if (y >= FAR_GUT) { alb = vec3(0.025, 0.03, 0.04); wet = 0.7; }
+        else if (y >= ROAD_Y0) {
+          alb = vec3(0.045, 0.05, 0.06) * (0.75 + 0.5 * n);
+          if (abs(y - 16.4) < 0.22 && fract(x / 7.0) < 0.45) alb = vec3(0.3, 0.29, 0.24);   // the dashed centre line
+          if (abs(y - ROAD_Y0 - 0.5) < 0.12) alb = vec3(0.22, 0.22, 0.2);
+          wet = 0.6;
+        } else if (y >= GUT_Y0) { alb = vec3(0.02, 0.025, 0.035); wet = 0.85; }
+        else if (y >= KERB_Y0) {
+          alb = vec3(0.13, 0.13, 0.14) * (0.85 + 0.3 * n);
+          if (fract(x / 5.0) < 0.04) alb *= 0.5;
+          if (y > GUT_Y0 - 0.25) alb = vec3(0.26, 0.26, 0.27);              // the kerb's top edge
+          wet = 0.2;
+        } else {
+          alb = vec3(0.09, 0.09, 0.105) * (0.85 + 0.3 * n);
+          float row = floor(y / 2.2);
+          if (fract(x / 4.5 + (int(row) % 2 == 1 ? 0.5 : 0.0)) < 0.03 || fract(y / 2.2) < 0.06) alb *= 0.55;   // paving slabs
+          wet = 0.4;
+        }
+        for (int i = 0; i < 9; i++) {                                       // puddles: dark, mirror-like, a faint rim
+          vec4 q = uPud[i]; float dx = (x - q.x) / q.z, dy = (y - q.y) / q.w, e = dx * dx + dy * dy;
+          if (e < 1.0) { alb *= 0.3; wet = 1.6; if (e > 0.8) alb += vec3(0.06, 0.065, 0.08); }
+        }
+        if (hash2(int(floor(x * 3.0)), int(floor(y * 3.0))) > 0.997) alb = vec3(0.3, 0.33, 0.4);   // glints
+        col = alb; hz = 0.12 + 0.5 * y / SHOP_Y; fk = 0.08;
+        vec3 R = vec3(0.0), R2 = vec3(0.0), add = vec3(0.0);
+        for (int i = 0; i < 3; i++) {                                       // far lamps: pools and reflections
+          vec4 l = uLampF[i]; vec2 d = vec2((x - l.x - 1.9) / 7.0, (y - l.y + 0.2) / 2.6);
+          col += pool(alb, FAR_LAMP, 0.8 * exp(-dot(d, d) * 1.2));
+          R += refl(x, y, l.x + 1.9, l.y + l.z, 0.7, l.y) * FAR_LAMP * 0.9;
+        }
+        vec2 nd = vec2((x - uNear.x - 5.6) / 13.0, (y - 3.5) / 4.5);
+        col += pool(alb, NEAR_LAMP, exp(-dot(nd, nd) * 1.2));
+        for (int i = 0; i < 6; i++) {                                       // shop windows: light spilled on the pavement, reflections
+          vec4 b = uBld[i]; float cx = (b.x + 0.9 + b.y - 3.9) * 0.5, hw = (b.y - 3.9 - b.x - 0.9) * 0.5;
+          vec2 d = vec2((x - cx) / (hw + 1.5), (y - FAR_PAVE - 1.2) / 1.8);
+          col += pool(alb, uShopC[i], 0.5 * exp(-dot(d, d)));
+          R += refl(x, y, cx, SHOP_Y + 3.7, hw, SHOP_Y) * uShopC[i] * 0.35;
+        }
+        for (int i = 0; i < 8; i++) {                                       // the neon signs
+          vec4 a = uSignA[i], b = uSignB[i];
+          if (b.w > 0.0) R += b.w * refl(x, y, a.x, a.y, a.z, SHOP_Y) * b.rgb;
+        }
+        for (int i = 0; i < 8; i++) {                                       // cars: headlight beams, head and tail lights in the wet
+          vec4 c = uCars[i];
+          if (c.w <= 0.0) continue;
+          float s = abs(c.z), dir = sign(c.z), d = (x - c.x) * dir;
+          if (d > 0.0 && d < 26.0 * s) { float q = (y - c.y - 0.4 * s) / (1.2 * s + 0.06 * d), k = 1.0 - d / (26.0 * s); add += 0.55 * k * k * exp(-q * q) * vec3(1.0, 0.92, 0.75); }
+          R2 += refl(x, y, c.x, c.y + 2.2 * s, 0.4 * s, c.y) * vec3(1.0, 0.92, 0.75) * 1.3;
+          R2 += refl(x, y, c.x - dir * c.w, c.y + 2.35 * s, 0.4 * s, c.y) * vec3(1.0, 0.1, 0.06) * 1.1;
+        }
+        float sn = vnoise(x * 1.6, y * 0.2);
+        R *= 0.25 + 1.1 * sn * sn;                                          // the wet ground breaks the reflections into streaks
+        float shim = 1.0 + uRk * 0.35 * sin(x * 1.9 + y * 4.7 + uTime * 2.3) * sin(x * 0.7 - y * 2.9 - uTime * 1.3);   // rain on the water
+        col += wet * shim * (R + R2) + add;
+        if (y >= GUT_Y0 && y < ROAD_Y0 || y >= FAR_GUT && y < FAR_PAVE) {  // water running in the gutters
+          float g = y < ROAD_Y0 ? 1.0 : 0.6;
+          float f = pow(max(0.0, sin((x - uTime * 3.5) * 1.1 + 6.0 * vnoise(x * 0.3, y * 4.0))), 8.0);
+          col += uRk * g * 0.3 * f * vec3(0.5, 0.6, 0.72);
+        }
+      }
+      col = mix(col, ${V3(HAZE)}, uHaze * hz * 0.55);
+      col += uFlash * fk * vec3(0.55, 0.58, 0.75);
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+const streetMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), streetMat);
+streetMesh.frustumCulled = false;
+streetMesh.renderOrder = 0;
+scene.add(streetMesh);
+
+const pointUniforms = { uPx: { value: 1 } };
+// kind: 'square' (solid), 'round' (solid disc, raindrops) or 'glow' (soft additive)
+function makeLayer(max, kind) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3));
+  geo.setAttribute('size', new THREE.BufferAttribute(new Float32Array(max), 1));
+  geo.setDrawRange(0, 0);
+  const frag = {
+    square: `varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol, 1.0); }`,
+    round: `varying vec3 vCol; void main(){ if (length(gl_PointCoord - 0.5) > 0.5) discard; gl_FragColor = vec4(vCol, 1.0); }`,
+    glow: `varying vec3 vCol; void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; gl_FragColor = vec4(vCol * pow(1.0 - r, 2.0), 1.0); }`,
+  }[kind];
+  const mat = new THREE.ShaderMaterial({
+    uniforms: pointUniforms, depthTest: false, depthWrite: false,
+    transparent: kind === 'glow', blending: kind === 'glow' ? THREE.AdditiveBlending : THREE.NormalBlending,
+    vertexShader: `
+      attribute vec3 color; attribute float size; uniform float uPx; varying vec3 vCol;
+      void main(){ vCol = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = max(1.0, size * uPx); }`,
+    fragmentShader: frag,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.userData.n = 0;
+  return pts;
+}
+const KINDS = ['square', 'square', 'square', 'square', 'round', 'glow'];
+const layers = LAYER_MAX.map((max, i) => makeLayer(max, KINDS[i]));
+layers.forEach((L, i) => { L.renderOrder = i + 1; });
+scene.add(...layers);
+const STATIC_LAYERS = [1, 3];
+
+function pushPoint(x, y, r, g, b, size, layer) {
+  const L = layers[layer], geo = L.geometry, n = L.userData.n;
+  if (n >= geo.attributes.size.count) return;
+  geo.attributes.position.array.set([x, y, 0], n * 3);
+  geo.attributes.color.array.set([r, g, b], n * 3);
+  geo.attributes.size.array[n] = size;
+  L.userData.n = n + 1;
+}
+function commit(ids) {
+  for (const i of ids) {
+    const geo = layers[i].geometry;
+    geo.setDrawRange(0, layers[i].userData.n);
+    for (const k of ['position', 'color', 'size']) geo.attributes[k].needsUpdate = true;
+  }
+}
+function uploadStatic() {
+  for (const i of STATIC_LAYERS) layers[i].userData.n = 0;
+  emitStatic(sim, pushPoint);
+  commit(STATIC_LAYERS);
+}
+const DYNAMIC_LAYERS = [0, 2, 4, 5];
+function uploadDynamic() {
+  for (const i of DYNAMIC_LAYERS) layers[i].userData.n = 0;
+  emitDynamic(sim, pushPoint);
+  commit(DYNAMIC_LAYERS);
+}
+
+// ---------- simulation state ----------
+let sim = null;
+let lastClick = '';
+
+function syncView() {
+  const u = streetUniforms;
+  u.uSize.value.set(sim.Wu, sim.Hu);
+  u.uHaze.value = sim.haze; u.uTime.value = sim.t; u.uFlash.value = sim.flash; u.uRk.value = sim.rk;
+  sim.L.buildings.forEach((b, i) => u.uBld.value[i].set(b[0], b[1], b[2], b[3]));
+  sim.shops.forEach((k, i) => u.uShopC.value[i].set(SHOP_COLS[k][0], SHOP_COLS[k][1], SHOP_COLS[k][2]));
+  for (let i = 0; i < 8; i++) {
+    const s = sim.signs[i];
+    if (s) { u.uSignA.value[i].set(s.x, s.y, signBox(s)[0], 0); u.uSignB.value[i].set(s.col[0], s.col[1], s.col[2], s.level); }
+    else u.uSignB.value[i].set(0, 0, 0, 0);
+  }
+  sim.L.lamps.forEach(([x, base, h], i) => u.uLampF.value[i].set(x, base, h, 0));
+  u.uNear.value.set(sim.L.near[0], sim.L.near[1], sim.L.near[2], 0);
+  sim.puddles.forEach((p, i) => u.uPud.value[i].set(p[0], p[1], p[2], p[3]));
+  for (let i = 0; i < 8; i++) {
+    const c = sim.cars[i];
+    if (c) u.uCars.value[i].set(c.x, LANES[c.lane][0], c.dir * c.s, c.len * c.s);
+    else u.uCars.value[i].set(0, 0, 1, 0);
+  }
+  streetMesh.scale.set(sim.Wu, sim.Hu, 1);
+  streetMesh.position.set(sim.Wu / 2, sim.Hu / 2, 0);
+  camera.left = 0; camera.right = sim.Wu; camera.top = sim.Hu; camera.bottom = 0;
+  camera.updateProjectionMatrix();
+}
+// The layout follows the view's width, so a new size starts the night again.
+function restart() {
+  sim = makeSim(aspect, SEED, state.rain);
+  lastClick = '';
+  uploadStatic();
+}
+function changeRain(mode) {
+  if (!RAIN_MODES.includes(mode)) return;
+  state.rain = mode;
+  setRain(sim, mode);
+}
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight, dpr = renderer.getPixelRatio();
+  renderer.setSize(w, h, false);
+  const size = CELL_SIZES[state.cellIdx];
+  const cw = Math.round(size * dpr), ch = Math.round(size * 1.75 * dpr);
+  const cols = Math.ceil((w * dpr) / cw), rows = Math.ceil((h * dpr) / ch);
+  grid = { cols, rows, cw, ch };
+  // 2 texels per cell across and 3.5 down, so a texel is square on screen and round points stay round.
+  const rw = cols * 2, rh = Math.round(rows * 3.5);
+  if (rt) rt.dispose();
+  rt = new THREE.WebGLRenderTarget(rw, rh, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+  asciiUniforms.uScene.value = rt.texture;
+  if (asciiUniforms.uAtlas.value) asciiUniforms.uAtlas.value.dispose();
+  asciiUniforms.uAtlas.value = buildAtlas(cw, ch);
+  asciiUniforms.uGrid.value.set(cols, rows);
+  asciiUniforms.uCell.value.set(cw, ch);
+  pointUniforms.uPx.value = rh / WORLD_H;
+  const newAspect = (cols * cw) / (rows * ch);
+  const changed = Math.abs(newAspect - aspect) > 1e-6;
+  aspect = newAspect;
+  if (sim && changed) restart();
+}
+
+// ---------- screenshot + recording ----------
+let wantShot = false, recorder = null, chunks = [];
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function toggleRecord() {
+  if (recorder) { recorder.stop(); return; }
+  if (typeof MediaRecorder === 'undefined') return;
+  const stream = canvas.captureStream(30);
+  const type = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  if (!type) return;
+  recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8e6 });
+  chunks = [];
+  recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  recorder.onstop = () => {
+    download(new Blob(chunks, { type }), `rainy-city.${type.startsWith('video/mp4') ? 'mp4' : 'webm'}`);
+    recorder = null; state.recording = false;
+    syncPanel();
+  };
+  recorder.start(); state.recording = true;
+}
+
+// ---------- input ----------
+const hint = document.getElementById('hint');
+const hideHint = () => hint.classList.add('gone');
+function clickAt(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const x = (clientX - rect.left) / rect.width * sim.Wu;
+  const y = (1 - (clientY - rect.top) / rect.height) * sim.Hu;
+  lastClick = poke(sim, x, y);
+}
+function carNow() { lastClick = sendCar(sim); }
+canvas.addEventListener('pointerdown', (e) => { hideHint(); canvas.focus(); clickAt(e.clientX, e.clientY); });
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  // A focused panel button or slider keeps Space, Enter and the arrows for itself.
+  const inControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
+  if (inControl && (k === ' ' || k === 'enter' || k.startsWith('arrow'))) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  hideHint();
+  if (k === ' ') { state.paused = !state.paused; e.preventDefault(); }
+  else if (k === 'r') restart();
+  else if (k === 'w') changeRain(RAIN_MODES[(RAIN_MODES.indexOf(state.rain) + 1) % RAIN_MODES.length]);
+  else if (k === 'c') carNow();
+  else if (k === 'h') { state.cellIdx = (state.cellIdx + 1) % CELL_SIZES.length; resize(); }
+  else if (k === 's') wantShot = true;
+  else if (k === 'v') toggleRecord();
+  else return;
+  syncPanel();
+});
+window.addEventListener('resize', resize);
+
+/* ---------- panel ---------- */
+const menu = document.getElementById('menu');
+const panel = document.getElementById('panel');
+const cellInput = document.getElementById('cell'), cellOut = document.getElementById('cell-v');
+const recBtn = document.getElementById('rec');
+panel.addEventListener('submit', (e) => e.preventDefault());
+menu.addEventListener('click', () => {
+  const open = panel.hidden;
+  panel.hidden = !open;
+  menu.setAttribute('aria-expanded', String(open));
+});
+for (const b of panel.querySelectorAll('[data-rain]')) {
+  b.addEventListener('click', () => { changeRain(b.dataset.rain); syncPanel(); });
+}
+document.getElementById('car').addEventListener('click', carNow);
+cellInput.max = String(CELL_SIZES.length - 1);
+cellInput.addEventListener('input', () => { state.cellIdx = Number(cellInput.value); resize(); syncPanel(); });
+document.getElementById('shot').addEventListener('click', () => { wantShot = true; });
+recBtn.addEventListener('click', () => { toggleRecord(); syncPanel(); });
+
+// Keys and buttons change the same state; this copies it back into the panel.
+function syncPanel() {
+  for (const b of panel.querySelectorAll('[data-rain]')) b.setAttribute('aria-pressed', String(b.dataset.rain === state.rain));
+  cellInput.value = String(state.cellIdx);
+  cellOut.textContent = `${CELL_SIZES[state.cellIdx]} px`;
+  recBtn.setAttribute('aria-pressed', String(state.recording));
+}
+
+// ---------- overlays ----------
+const hudBL = document.getElementById('hud-bl'), hudTR = document.getElementById('hud-tr'),
+      hudTL = document.getElementById('hud-tl'), visitsEl = document.getElementById('visits');
+function statusLine() {
+  const second = `index.html · ${CELL_SIZES[state.cellIdx]}px cells · grid ${grid.cols}×${grid.rows}${state.paused ? ' · paused' : ''}${lastClick ? ` · last click: ${lastClick}` : ''}`;
+  return `${statusText(sim)}\n${second}`;
+}
+function updateOverlays() {
+  hudBL.textContent = statusLine();
+  hudTR.textContent = `◆ t ${sim.t.toFixed(2).padStart(5, '0')}s`;
+  hudTL.textContent = state.recording ? '● REC (V to stop)' : '';
+  // The visit counter shares the top-left with the REC line, so it steps aside while a recording runs.
+  visitsEl.hidden = state.recording || !visitsEl.textContent;
+}
+
+// ---------- loop ----------
+function draw() {
+  syncView();
+  uploadDynamic();
+  renderer.setRenderTarget(rt); renderer.render(scene, camera);
+  renderer.setRenderTarget(null); renderer.render(asciiScene, screenCam);
+  if (wantShot) { wantShot = false; canvas.toBlob((b) => b && download(b, 'rainy-city.png')); }
+  updateOverlays();
+}
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (!state.paused) stepSim(sim, dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+restart();
+syncPanel();
+requestAnimationFrame(frame);
+// Test hook. drawAt(t) restarts the night, runs it to t seconds in 1/30 s steps, pauses and draws that frame
+// (background tabs throttle requestAnimationFrame).
+window.__rain = { state, sim: () => sim, setRain: changeRain, poke: (x, y) => poke(sim, x, y), sendCar: () => sendCar(sim), grid: () => grid,
+  drawAt: (t) => { restart(); while (sim.t + 1e-9 < t) stepSim(sim, Math.min(1 / 30, t - sim.t)); state.paused = true; draw(); return hudBL.textContent; } };
+
+// visit counter: one visit per browser per day, counted by functions/api/visits.js on Cloudflare.
+// If the counter cannot be reached (for example on a local server) it stays hidden.
+(async function showVisits() {
+  const el = document.getElementById('visits');
+  const key = 'rainycity-visit-day';
+  const today = new Date().toISOString().slice(0, 10);
+  let counted = false;
+  try { counted = localStorage.getItem(key) === today; } catch (e) { /* storage blocked: count once per load */ }
+  try {
+    const res = await fetch('/api/visits', { method: counted ? 'GET' : 'POST', headers: { accept: 'application/json' } });
+    if (!res.ok) return;
+    const { count } = await res.json();
+    if (!Number.isFinite(count)) return;
+    try { localStorage.setItem(key, today); } catch (e) { /* fine */ }
+    el.textContent = `${new Intl.NumberFormat('en-US').format(count)} ${count === 1 ? 'visit' : 'visits'}`;
+    el.hidden = state.recording;   // updateOverlays owns this from here on, once per frame
+  } catch (e) { /* no counter: nothing to show */ }
+})();
+</script>
+</body>
+</html>
